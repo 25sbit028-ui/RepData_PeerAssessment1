@@ -1,25 +1,95 @@
 ---
-title: "Reproducible Research: Peer Assessment 1"
-output: 
+title: "Reproducible Research: Course Project 1"
+author: "Sandy"
+date: "2026-12-27"
+output:
   html_document:
     keep_md: true
 ---
 
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
 
 ## Loading and preprocessing the data
 
-
+```{r}
+if (!file.exists("activity.csv")) {
+  download.file("https://raw.githubusercontent.com/rdpeng/RepData_PeerAssessment1/master/activity.zip", "activity.zip")
+  unzip("activity.zip")
+}
+activity <- read.csv("activity.csv")
+activity$date <- as.Date(activity$date)
+str(activity)
+head(activity)
+```
 
 ## What is mean total number of steps taken per day?
 
+```{r}
+daily <- aggregate(steps ~ date, data = activity, sum, na.rm = TRUE)
+hist(daily$steps, main = "Total Steps per Day", xlab = "Total steps", col = "steelblue")
+mean_steps <- mean(daily$steps)
+median_steps <- median(daily$steps)
+mean_steps
+median_steps
+```
 
+The mean total number of steps per day is `r round(mean_steps, 2)` and the median is `r median_steps`.
 
 ## What is the average daily activity pattern?
 
+```{r}
+interval_avg <- aggregate(steps ~ interval, data = activity, mean, na.rm = TRUE)
+plot(interval_avg$interval, interval_avg$steps, type = "l",
+     xlab = "5-minute interval", ylab = "Average steps",
+     main = "Average Daily Activity Pattern")
+max_interval <- interval_avg$interval[which.max(interval_avg$steps)]
+max_steps <- max(interval_avg$steps)
+max_interval
+max_steps
+```
 
+The interval with the maximum average steps is `r max_interval`, with `r round(max_steps, 2)` steps.
 
 ## Imputing missing values
 
+```{r}
+missing <- sum(is.na(activity$steps))
+missing
+```
 
+There are `r missing` missing values. Missing values are imputed using the mean steps for that 5-minute interval.
+
+```{r}
+activity_imp <- activity
+for (i in 1:nrow(activity_imp)) {
+  if (is.na(activity_imp$steps[i])) {
+    activity_imp$steps[i] <- interval_avg$steps[interval_avg$interval == activity_imp$interval[i]]
+  }
+}
+daily_imp <- aggregate(steps ~ date, data = activity_imp, sum)
+hist(daily_imp$steps, main = "Total Steps per Day After Imputation",
+     xlab = "Total steps", col = "seagreen")
+mean_imp <- mean(daily_imp$steps)
+median_imp <- median(daily_imp$steps)
+mean_imp
+median_imp
+```
+
+After imputation, the mean is `r round(mean_imp, 2)` and the median is `r median_imp`. The mean is almost unchanged, while the median increases to equal the mean because whole missing days are filled with average values.
 
 ## Are there differences in activity patterns between weekdays and weekends?
+
+```{r}
+activity_imp$day_type <- ifelse(weekdays(activity_imp$date) %in% c("Saturday", "Sunday"),
+                                "weekend", "weekday")
+activity_imp$day_type <- factor(activity_imp$day_type, levels = c("weekday", "weekend"))
+panel_data <- aggregate(steps ~ interval + day_type, data = activity_imp, mean)
+par(mfrow = c(2, 1))
+for (d in c("weekday", "weekend")) {
+  sub <- panel_data[panel_data$day_type == d, ]
+  plot(sub$interval, sub$steps, type = "l", main = d,
+       xlab = "Interval", ylab = "Average steps")
+}
+```
